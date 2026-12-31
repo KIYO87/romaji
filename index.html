@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ローマ字よめるかな？</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Maru Gothic ProN","BIZ UDPGothic","Meiryo",sans-serif;background:linear-gradient(#dff4ff,#fff6e5);color:#4a3b35;min-height:100vh;min-height:100dvh;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+main{max-width:720px;margin:0 auto;padding:10px;text-align:center}
+h1{margin:8px 0;font-size:clamp(24px,7vw,40px);color:#ff7a59}
+.screen{display:none}.screen.on{display:block}
+button{font:inherit;color:inherit;border:0;border-radius:14px;background:#fff;box-shadow:0 4px 0 #d9c7b8;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #d9c7b8}
+.big{display:block;width:100%;max-width:420px;margin:12px auto;padding:12px;font-size:21px;font-weight:bold}
+.big small{display:block;font-size:14px;font-weight:normal}
+.small{padding:8px 14px;font-size:14px;margin:4px}
+.friends{display:flex;justify-content:center;gap:6px}
+.friends svg{width:30%;max-width:130px}
+.hud{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:bold}
+#buddy{width:110px;height:110px;margin:0 auto}
+#buddy svg{width:100%;height:100%}
+#buddy.happy{animation:jump .4s}
+#buddy.sad{animation:shake .4s}
+@keyframes jump{50%{transform:translateY(-18px)}}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+#msg{height:1.5em;font-weight:bold;color:#e8618c}
+.card{background:#fff;border-radius:20px;padding:8px;margin:4px 0 8px;box-shadow:0 4px 12px #0001}
+#romaji{font-family:"BIZ UDPGothic",Verdana,sans-serif;font-size:clamp(34px,11vw,60px);letter-spacing:2px;font-weight:bold}
+#romaji span.done{color:#ff9a7a}
+#slots{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.slot{width:44px;height:48px;border-bottom:5px solid #c9b8aa;font-size:32px;line-height:44px}
+.slot.now{border-color:#ff7a59}
+.tabs{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+.tabs button{flex:1;padding:8px;font-size:15px}
+.tabs button.on{background:#ffd966}
+.kb{display:none;grid-auto-flow:column;grid-template-rows:repeat(6,auto);direction:rtl;gap:5px;justify-content:center;grid-auto-columns:minmax(0,58px)}
+.kb.on{display:grid}
+.kb button{padding:0;height:clamp(40px,7vh,54px);font-size:clamp(20px,6vw,28px);border-radius:10px;box-shadow:0 3px 0 #d9c7b8}
+.kb button.hint{background:#ffe14d;outline:4px solid #ff7a59}
+.kb i{display:block}
+.kb span{direction:ltr;display:flex;align-items:center;justify-content:center;font-family:"BIZ UDPGothic",Verdana,sans-serif;font-weight:bold;font-size:clamp(18px,5vw,28px);line-height:1.1;color:#1f7ac2}
+.kb span.vowel{color:#e0487a}
+.kb button[data-r]::after{content:attr(data-r);display:block;direction:ltr;font-family:Verdana,sans-serif;font-size:12px;line-height:1;color:#1f7ac2}
+.kb button[data-r]{line-height:1.1}
+#score2{font-size:72px;font-weight:bold;color:#ff7a59;margin:4px}
+#review{font-size:18px;line-height:1.8}
+table{width:100%;border-collapse:collapse;font-size:20px}
+td{padding:6px;border-bottom:1px dashed #e5d8cc}
+tr.new{background:#ffe98a;font-weight:bold}
+#boards{display:block}
+@media (min-width:900px) and (orientation:landscape){
+  main{max-width:1180px;padding:6px 10px}
+  #buddy{width:90px;height:90px}
+  #play .tabs{display:none}
+  #boards{display:flex;direction:rtl;justify-content:center;align-items:flex-start;gap:18px}
+  #boards .kb{display:grid;grid-auto-columns:50px}
+  #boards .kb+.kb .vowel{display:none}
+}
+@media (min-width:600px){
+  .kb{grid-auto-columns:minmax(0,66px)}
+  .kb button{height:clamp(44px,7.5vh,66px);font-size:30px}
+}
+</style>
+</head>
+<body>
+<main>
+
+<section id="title" class="screen on">
+  <h1>ローマ字よめるかな？</h1>
+  <div class="friends" id="friends"></div>
+  <p>ローマ字を よんで、ひらがなを おそう！<br>3ぷんかんで なんもじ できるかな？</p>
+  <button class="big" data-level="0">① はじめて<small>あ・か・さ… の ことば</small></button>
+  <button class="big" data-level="1">② なれてきた<small>が・ざ・ぱ… も でるよ</small></button>
+  <button class="big" data-level="2">③ チャレンジ<small>ちいさい「ゃゅょっ」も でるよ</small></button>
+  <button class="big" id="show-rank">🏆 じぶんの きろく</button>
+  <button class="small" id="sound">おと：あり</button>
+  <button class="small" id="style">つづり：ヘボン式（shi）</button>
+</section>
+
+<section id="ranking" class="screen">
+  <h1>じぶんの トップ10</h1>
+  <div class="tabs" id="rtabs"><button data-r="0">① はじめて</button><button data-r="1">② なれてきた</button><button data-r="2">③ チャレンジ</button></div>
+  <div class="card"><table id="ranks"></table></div>
+  <button class="big" id="back">もどる</button>
+</section>
+
+<section id="play" class="screen">
+  <div class="hud">
+    <span>⏰ <span id="time">3:00</span></span>
+    <button class="small" id="quit">やめる</button>
+    <span>⭐ <span id="score">0</span>てん</span>
+  </div>
+  <div id="buddy"></div>
+  <div id="msg" aria-live="polite"></div>
+  <div class="card"><div id="romaji"></div><div id="slots"></div></div>
+  <div class="tabs">
+    <button data-tab="0" class="on">あいうえお</button>
+    <button data-tab="1">゛ ゜ ちいさい字</button>
+  </div>
+  <div id="boards">
+    <div class="kb on"></div>
+    <div class="kb"></div>
+  </div>
+</section>
+
+<section id="result" class="screen">
+  <h1>おしまい！</h1>
+  <div class="friends" id="cheer"></div>
+  <p id="score2"></p>
+  <p id="detail"></p>
+  <div class="card" id="review"></div>
+  <button class="big" id="result-rank">🏆 トップ10を みる</button>
+  <button class="big" id="again">もういちど</button>
+  <button class="big" id="home">さいしょに もどる</button>
+</section>
+</main>
+
+<script>
+"use strict";
+const LIMIT = 180; // 制限時間（秒）
+
+// ===== もんだい（ここに ことばを 足せます）=====
+const WORDS = [
+  // ① 清音
+  "いぬ ねこ うし うま くま さる とり かめ かに たこ いか あり せみ くり かき もも なし うめ まめ こめ いす つくえ かさ くつ ふね そら ほし つき やま かわ うみ もり はな あめ ゆき くも にわ いえ ほん すいか とまと きつね たぬき さくら くるま こたつ はさみ おかし ひよこ あさひ れもん みかん きりん しか あし あさ あな あみ あお あか いけ いし いと いも いわ いるか うた えき えさ おか おに おの かい かお かた かみ かも から きく きし きた きり くさ くし くち くら けむし けむり こい こえ こし こな こま さか さけ さら しお した しま しろ すな すみ せき せなか そと たい たき たな たね ちえ ちから つち つな つの つみき つめ つる てら とら なす なつ なみ なわ にく にし にもつ ぬの ねつ のり のはら はこ はし はた はち はと はね はる はれ ひと ひも ひる ひまわり ふえ ふく ふゆ へや へそ ほね ほたる まえ まくら まつ まと みき みせ みち みみ みなと むし むね めもり もち やね ゆか ゆめ よこ よる りす るす れんこん ろく わかめ わし わた わに いのしし かもめ からす かまきり かたつむり こあら しまうま にわとり らいおん やもり いもり かえる さかな かつお さんま いわし あさり ほたて きうい めろん にら のりまき おもち あられ にんにく ちりとり まないた かま おわん ふとん たんす さいふ くつした はらまき かみなり つらら しも あらし やまみち こみち はたけ もりのき たけ ささ ゆり すみれ つくし こすもす あたま おなか かかと くろ むらさき たから こままわし かるた あやとり まりつき あひる かわうそ いたち たいこ かね はんかち えほん ふみきり".split(" "),
+  // ② 濁音・半濁音
+  "まど つばめ めだか たまご ぶた かば ごりら うさぎ ぱんだ えび ふぐ りんご いちご ばなな めがね かがみ でんわ てがみ くじら とかげ ひつじ らくだ かぶと ずかん えんぴつ だるま ごはん うどん ぷりん ぴあの だんご うで つばき みず もみじ ゆび くわがた すずめ みみず もぐら ろば くらげ ひとで まぐろ しじみ あんず かぶ ねぎ ごま たまねぎ かぼす すだち ゆず いちじく さくらんぼ てかがみ ふで すずり なべ かばん あまがさ ながぐつ てぶくろ うわぎ にじ かぜ ほしぞら ながれぼし うみかぜ たんぼ すぎ ふじ ばら あさがお たんぽぽ おでこ まゆげ まつげ くちびる のど ひじ てくび ひざ あしくび みどり てんぐ とりで いかだ たこあげ すごろく おりがみ なわとび すなば ぶらんこ すべりだい かくれんぼ きじ ぺんぎん あざらし むささび ざりがに かぶとむし どんぐり でんき てれび らじお すず ぼたん ばけつ はがき こくばん ぱん ぱせり ぽてと ぴざ ぐみ がむ そば".split(" "),
+  // ③ 拗音・促音
+  "きって らっこ しっぽ ばった きっぷ こっぷ まっち ろけっと にっき しゃしん でんしゃ いしゃ おもちゃ おちゃ かぼちゃ きゃべつ きんぎょ じゃむ じてんしゃ ちょきん しょっき ひゃく しゅりけん ちゃわん はらっぱ かっぱ おにごっこ まつぼっくり らっぱ がっき ぽけっと びすけっと きしゃ ばしゃ じゃがいも きゃく しゃもじ しゃつ しゃべる じゃぐち じゅず ちゃいろ りょかん ひしゃく でんしゃごっこ かいしゃ まっちゃ しゅくだい としょかん じゅんび しゃかい ぎゃく にんぎょ ざっし はっぱ ねっこ きっと せっけん もっきん すりっぱ とらっく そっくり しっぱい まっくら まっしろ まっか ひっこし けっせき いっしょ しゃっくり ちょっき こんにゃく さんりんしゃ いちりんしゃ じゃんけん じゃんぐる しゃぼんだま しゃりん しゃけ しゃち あくしゅ はくしゅ かしゅ しょくじ しょくぱん ちょんまげ じんじゃ あかちゃん びっくり にっこり ゆっくり しっかり すっきり はっけん いっぱい きっちん べっど にっぽん ぴょんぴょん にょろにょろ".split(" ")
+];
+
+// ===== ローマ字の表（ヘボン式）=====
+const R = {};
+const add = (kana, roma) => kana.split(" ").forEach((k,i) => R[k] = roma.split(" ")[i]);
+add("あ い う え お か き く け こ さ し す せ そ た ち つ て と","a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to");
+add("な に ぬ ね の は ひ ふ へ ほ ま み む め も や ゆ よ","na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo");
+add("ら り る れ ろ わ を ん","ra ri ru re ro wa wo n");
+add("が ぎ ぐ げ ご ざ じ ず ぜ ぞ だ ぢ づ で ど ば び ぶ べ ぼ ぱ ぴ ぷ ぺ ぽ","ga gi gu ge go za ji zu ze zo da ji zu de do ba bi bu be bo pa pi pu pe po");
+add("きゃ きゅ きょ しゃ しゅ しょ ちゃ ちゅ ちょ ひゃ ひゅ ひょ りゃ りゅ りょ ぎゃ ぎゅ ぎょ じゃ じゅ じょ にゃ にゅ にょ みゃ みゅ みょ びゃ びゅ びょ ぴゃ ぴゅ ぴょ","kya kyu kyo sha shu sho cha chu cho hya hyu hyo rya ryu ryo gya gyu gyo ja ju jo nya nyu nyo mya myu myo bya byu byo pya pyu pyo");
+const KUNREI = {"し":"si","ち":"ti","つ":"tu","ふ":"hu","じ":"zi","しゃ":"sya","しゅ":"syu","しょ":"syo","ちゃ":"tya","ちゅ":"tyu","ちょ":"tyo","じゃ":"zya","じゅ":"zyu","じょ":"zyo"};
+
+// ことば → [{kana:"しゃ", roma:"sha"}, ...]
+function split(word){
+  const units = [];
+  let sokuon = false;
+  for(let i=0;i<word.length;i++){
+    if(word[i]==="っ"){ sokuon = true; continue; }
+    let k = word[i];
+    if("ゃゅょ".includes(word[i+1]||"-")) k += word[++i];
+    let r = (kunrei && KUNREI[k]) || R[k];
+    if(sokuon){
+      r = (r.startsWith("ch") ? "t" : r[0]) + r;
+      k = "っ" + k; sokuon = false;
+    }
+    units.push({kana:k, roma:r});
+  }
+  return units;
+}
+
+// ===== キャラクター（オリジナル）=====
+function chara(type, face){
+  const body = [
+    // まめめ（ふたば）
+    '<path d="M60 30q-4-22-28-18q6 20 28 18q4-22 28-20q-6 22-28 20" fill="#7ccf6b"/><ellipse cx="60" cy="72" rx="44" ry="40" fill="#c9ee9f"/>',
+    // ぷるん（しずく）
+    '<path d="M60 10C76 34 104 52 104 78c0 22-20 34-44 34S16 100 16 78C16 52 44 34 60 10z" fill="#9fdcff"/>',
+    // もこ（くも）
+    '<g fill="#ffd3e2"><circle cx="38" cy="66" r="28"/><circle cx="66" cy="50" r="32"/><circle cx="86" cy="74" r="26"/><rect x="30" y="66" width="64" height="40" rx="20"/></g>'
+  ][type];
+  const eyes = face==="happy"
+    ? '<path d="M38 68q7-10 14 0M68 68q7-10 14 0" stroke="#4a3b35" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    : '<circle cx="45" cy="68" r="5" fill="#4a3b35"/><circle cx="75" cy="68" r="5" fill="#4a3b35"/>';
+  const mouth = face==="happy" ? '<path d="M50 79q10 16 20 0z" fill="#e8618c"/>'
+    : face==="sad" ? '<path d="M51 88q9-9 18 0" stroke="#4a3b35" stroke-width="3" fill="none"/>'
+    : '<path d="M52 80q8 8 16 0" stroke="#4a3b35" stroke-width="3" fill="none"/>';
+  return `<svg viewBox="0 0 120 120" aria-hidden="true">${body}${eyes}${mouth}<circle cx="32" cy="82" r="7" fill="#ff8fa8" opacity=".55"/><circle cx="88" cy="82" r="7" fill="#ff8fa8" opacity=".55"/></svg>`;
+}
+
+// ===== 音 =====
+let soundOn = true, ac;
+function beep(freqs, dur=.09){
+  if(!soundOn) return;
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    ac.resume();
+    freqs.forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*dur;
+      o.frequency.value=f; g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+    });
+  }catch(e){}
+}
+
+// ===== ゲーム =====
+const $ = s => document.querySelector(s);
+let kunrei = false, level = 0, score, correct, wrong, units, chars, pos, missHere, word, queue, endAt, timer, playing = false, missed, faceTimer;
+
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const show = id => document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on", s.id===id));
+
+// ===== じぶんの きろく（レベルごとに トップ10。この端末の中だけに 保存）=====
+const memory = {}; // 保存できない端末では、ひらいている間だけ おぼえる
+function loadRanks(lv){
+  try{ const v=JSON.parse(localStorage.getItem("romaji-top10-"+lv)); if(Array.isArray(v)) return v; }catch(e){}
+  return memory[lv] || [];
+}
+function addRank(lv, pts){
+  const entry={score:pts, date:new Date().toLocaleDateString("ja-JP"), id:Date.now()};
+  const list=loadRanks(lv).concat(entry).sort((a,b)=>b.score-a.score || a.id-b.id).slice(0,10);
+  memory[lv]=list;
+  try{ localStorage.setItem("romaji-top10-"+lv, JSON.stringify(list)); }catch(e){}
+  return {entry, rank:list.findIndex(x=>x.id===entry.id)+1};
+}
+let lastId = 0;
+function showRanks(lv){
+  const list=loadRanks(lv), medal=["🥇","🥈","🥉"];
+  $("#ranks").innerHTML=Array.from({length:10},(_,i)=>{
+    const r=list[i];
+    return `<tr class="${r&&r.id===lastId?"new":""}"><td>${medal[i]||(i+1)+"い"}</td><td>${r?Number(r.score)+"てん":"―"}</td><td>${r?String(r.date).replace(/[^0-9/]/g,""):""}</td></tr>`;
+  }).join("");
+  document.querySelectorAll("#rtabs button").forEach((b,i)=>b.classList.toggle("on",i===lv));
+  show("ranking");
+}
+
+// レベル②③は、前のレベルのことばも少し まぜる
+function makeQueue(){
+  const main = shuffle(WORDS[level]);
+  if(level===0) return main;
+  const sub = shuffle(WORDS[level-1]).slice(0, Math.ceil(main.length/3));
+  return shuffle(main.concat(sub));
+}
+
+function start(){
+  score=correct=wrong=0; missed=new Set(); queue=makeQueue(); playing=true;
+  endAt = Date.now()+LIMIT*1000;
+  $("#score").textContent=0; $("#msg").textContent="よーい、スタート！";
+  setTab(0); face("normal"); show("play"); next();
+  clearInterval(timer); timer=setInterval(tick,200); tick();
+}
+
+function tick(){
+  const left = Math.max(0, Math.ceil((endAt-Date.now())/1000));
+  $("#time").textContent = Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+  if(left<=0) finish();
+}
+
+function next(){
+  if(!queue.length) queue=makeQueue();
+  word=queue.pop(); units=split(word); chars=[...word]; pos=0; missHere=0;
+  draw();
+}
+
+function draw(){
+  let n=0;
+  $("#romaji").innerHTML = units.map(u=>{ n+=u.kana.length; return `<span class="${n<=pos?"done":""}">${u.roma}</span>`; }).join("");
+  $("#slots").innerHTML = chars.map((c,i)=>`<span class="slot ${i===pos?"now":""}">${i<pos?c:""}</span>`).join("");
+  document.querySelectorAll(".kb button").forEach(b=>b.classList.toggle("hint", missHere>=2 && b.textContent===chars[pos]));
+}
+
+function face(f){
+  const b=$("#buddy");
+  b.innerHTML=chara(level,f); b.className=""; void b.offsetWidth; if(f!=="normal") b.className=f;
+  clearTimeout(faceTimer);
+  if(f!=="normal") faceTimer=setTimeout(()=>{ b.innerHTML=chara(level,"normal"); b.className=""; },600);
+}
+
+function press(k){
+  if(!playing || pos>=chars.length) return;
+  if(Date.now()>=endAt) return finish();
+  if(k===chars[pos]){
+    pos++; score++; correct++; missHere=0; face("happy"); beep([880]);
+    $("#msg").textContent="せいかい！";
+    if(pos===chars.length){ $("#msg").textContent="やったね！ 「"+word+"」"; beep([660,880,1320]); draw(); setTimeout(()=>{ if(playing) next(); },450); }
+    else draw();
+  }else{
+    wrong++; missHere++; score=Math.max(0,score-1); missed.add(word); face("sad"); beep([180],.2);
+    $("#msg").textContent = missHere>=2 ? "きいろの ボタンを おしてみよう" : "おしい！ −1てん";
+    if(missHere>=2) setTab(COLS[1].join("").includes(chars[pos]) ? 1 : 0);
+    draw();
+  }
+  $("#score").textContent=score;
+}
+
+function finish(){
+  if(!playing) return;
+  playing=false; clearInterval(timer);
+  // 0てんは きろくに のこさない
+  const res = score>0 ? addRank(level,score) : null;
+  lastId = res ? res.entry.id : 0;
+  $("#cheer").innerHTML=[0,1,2].map(i=>chara(i,"happy")).join("");
+  $("#score2").textContent=score+"てん";
+  $("#detail").innerHTML=`せいかい ${correct}もじ ／ まちがい ${wrong}かい<br>${res&&res.rank ? (res.rank===1?"🎉 じこベスト！":"🎉 "+res.rank+"いに はいったよ！") : "つぎは トップ10を めざそう！"}`;
+  $("#review").innerHTML = missed.size
+    ? "<b>ふくしゅうしよう</b><br>"+[...missed].map(w=>split(w).map(u=>u.roma).join("")+" → "+w).join("<br>")
+    : (correct ? "まちがい なし！ すごい！" : "つぎは ボタンを おしてみよう！");
+  beep([523,659,784,1047],.15);
+  show("result");
+}
+
+// ===== キーボード（右から あ・か・さ…）=====
+// 1列が5段。半角スペースは あきマス
+const COLS = [
+  ["あいうえお","かきくけこ","さしすせそ","たちつてと","なにぬねの","はひふへほ","まみむめも","や ゆ よ","らりるれろ","わ を ん"],
+  ["がぎぐげご","ざじずぜぞ","だぢづでど","ばびぶべぼ","ぱぴぷぺぽ","ゃ ゅ ょ","  っ  "]
+];
+// ローマ字の ヒント：上に 子音、右に 母音（a i u e o）
+const HEADS = [["","k","s","t","n","h","m","y","r","w"], ["g","z","d","b","p","y",""]];
+function addLabel(kb, text, cls){
+  const el=document.createElement("span");
+  el.textContent=text; if(cls) el.className=cls;
+  kb.appendChild(el);
+}
+document.querySelectorAll(".kb").forEach((kb,t)=>{
+  // いちばん右の列は 母音
+  ["","a","i","u","e","o"].forEach(v=>addLabel(kb,v,"vowel"));
+  COLS[t].forEach((col,n)=>{
+    addLabel(kb,HEADS[t][n]);
+    [...col].forEach(c=>{
+      const el=document.createElement(c===" "?"i":"button");
+      if(c!==" "){ el.textContent=c; el.onclick=()=>press(c); }
+      kb.appendChild(el);
+    });
+  });
+});
+// 表の くみあわせと ちがう つづりは、キーの中にも 書く
+function labelKeys(){
+  const special = kunrei ? {"ん":"n"} : {"し":"shi","ち":"chi","つ":"tsu","ふ":"fu","じ":"ji","ぢ":"ji","づ":"zu","ん":"n"};
+  document.querySelectorAll(".kb button").forEach(b=>{
+    const r=special[b.textContent];
+    if(r) b.dataset.r=r; else delete b.dataset.r;
+  });
+}
+labelKeys();
+function setTab(t){
+  document.querySelectorAll("#play .tabs button").forEach((b,i)=>b.classList.toggle("on",i===t));
+  document.querySelectorAll(".kb").forEach((k,i)=>k.classList.toggle("on",i===t));
+}
+
+document.querySelectorAll("#play .tabs button").forEach(b=>b.onclick=()=>setTab(Number(b.dataset.tab)));
+document.querySelectorAll("[data-level]").forEach(b=>b.onclick=()=>{ level=Number(b.dataset.level); start(); });
+$("#sound").onclick=e=>{ soundOn=!soundOn; e.target.textContent="おと："+(soundOn?"あり":"なし"); };
+$("#style").onclick=e=>{ kunrei=!kunrei; e.target.textContent="つづり："+(kunrei?"訓令式（si）":"ヘボン式（shi）"); labelKeys(); };
+$("#quit").onclick=()=>{ playing=false; clearInterval(timer); show("title"); };
+$("#again").onclick=start;
+$("#show-rank").onclick=()=>{ lastId=0; showRanks(level); };
+$("#result-rank").onclick=()=>showRanks(level);
+$("#back").onclick=()=>show("title");
+document.querySelectorAll("#rtabs button").forEach(b=>b.onclick=()=>showRanks(Number(b.dataset.r)));
+$("#home").onclick=()=>show("title");
+$("#friends").innerHTML=[0,1,2].map(i=>chara(i,"normal")).join("");
+</script>
+</body>
+</html>
